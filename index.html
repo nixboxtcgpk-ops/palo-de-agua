@@ -213,7 +213,7 @@ const COMISION_DATAFONO = 0.0427;
 const CANON_MENSUAL = 480000;
 
 // Deuda por recuperar: el crédito de la máquina con el banco (saldo al 21 de diciembre de 2026).
-// La cuota del banco ($880.000 cada día 11) sale de la ganancia, por eso no se resta aparte.
+// La cuota del banco se reparte por días igual que el arriendo en "De dónde sale la ganancia".
 const INVERSION = { maquina: 26661066, producto: 0 };
 
 // Cuota mensual del crédito (cada día 11). Incluye intereses, capital y seguros
@@ -404,6 +404,7 @@ function neto(a) {
   var c = a.filter(function (v) { return v.costo !== null; });
   return { n: c.length, v: suma(c, "valor") - suma(c, "comision") - suma(c, "costo"), costo: suma(c, "costo") };
 }
+function ndiasN(a, b) { var n = 0; for (var d = a; d <= b; d = mover(d, 1)) n++; return n || 1; }
 function canon(a, b) {
   var s = 0;
   for (var d = a; d <= b; d = mover(d, 1)) s += D.canon / new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7), 0)).getUTCDate();
@@ -479,7 +480,7 @@ function pintar() {
   if (P == "fechas") { if (!$("f1").value) $("f1").value = D.desde; if (!$("f2").value) $("f2").value = D.hoy; }
 
   var r = rango(); if (r[0] < D.desde) r[0] = D.desde;
-  var a = entre(r[0], r[1]), t = suma(a, "valor"), n = neto(a), com = suma(a, "comision"), can = canon(r[0], r[1]);
+  var a = entre(r[0], r[1]), t = suma(a, "valor"), n = neto(a), com = suma(a, "comision"), can = canon(r[0], r[1]), cuo = D.canon ? can * D.cuota / D.canon : 0, fij = can + cuo;
   var full = n.n == a.length;
   $("todo").hidden = false;
 
@@ -500,10 +501,10 @@ function pintar() {
   $("llx").textContent = "menos " + pesos(com) + " del datáfono (4,27%)";
 
   // Ganancia neta
-  var gn = full ? n.v - can : n.v;
+  var gn = full ? n.v - fij : n.v;
   $("gan").textContent = !a.length ? pesos(0) : n.n ? pesos(gn) : "Pendiente";
   $("gan").className = "v " + (a.length && n.n ? (gn >= 0 ? "pos" : "neg") : "");
-  $("ganx").textContent = !a.length ? "Sin ventas" : full ? "ya descontados producto, datáfono y arriendo" : n.n ? "parcial: faltan costos" : "faltan costos";
+  $("ganx").textContent = !a.length ? "Sin ventas" : full ? "ya descontados producto, datáfono, arriendo y cuota" : n.n ? "parcial: faltan costos" : "faltan costos";
 
   // Porcentaje
   $("pct").textContent = !a.length ? "—" : full ? pc(n.v, t) : "Pendiente";
@@ -512,7 +513,9 @@ function pintar() {
   // Detalle
   $("neta").innerHTML = fila("Total vendido", pesos(t)) + fila("Datáfono (4,27%)", pesos(-com)) +
     fila("Costo de productos", n.n || !a.length ? pesos(-n.costo) : "Pendiente") +
-    (full ? fila("Arriendo (parte de estos días)", pesos(-can)) + fila("Ganancia neta", pesos(n.v - can))
+    (full ? fila("Arriendo (parte de estos días)", pesos(-can)) + fila("Cuota del banco (parte de estos días)", pesos(-cuo)) +
+      fila("Ganancia neta", pesos(n.v - fij)) +
+      fila("Para arriendo y cuota hay que dejar", pesos(fij / ndiasN(r[0], r[1])) + " de ganancia al día")
       : fila("Queda después del datáfono", pesos(t - com)) + fila("Ganancia neta", n.n ? pesos(n.v) + " (parcial)" : "Pendiente"));
   $("falta").textContent = full ? "" : "Falta el costo del producto en " + (a.length - n.n) + " de " + a.length + " ventas." +
     (n.n ? " La ganancia parcial solo cuenta las ventas que ya tienen costo." : "");
